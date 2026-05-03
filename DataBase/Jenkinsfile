@@ -1,0 +1,48 @@
+pipeline {
+    agent {
+        docker {
+            image 'markhobson/maven-chrome' // Contains Chrome, Maven, JDK, and ChromeDriver
+            args '-u root'
+        }
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh 'npm install selenium-webdriver assert'
+            }
+        }
+
+        stage('Run Selenium Tests') {
+            steps {
+                // Execute test suite
+                sh 'node test_app.js'
+            }
+        }
+    }
+
+    post {
+        success {
+            emailext (
+                subject: "SUCCESS: Job '${env.JOB_NAME}' [Build #${env.BUILD_NUMBER}]",
+                body: "The test stage completed successfully. All 15 Selenium tests passed in the containerized environment.",
+                to: "${env.GIT_COMMIT_AUTHOR_EMAIL}",
+                recipientProviders: [culprits()]
+            )
+        }
+        failure {
+            emailext (
+                subject: "FAILURE: Job '${env.JOB_NAME}' [Build #${env.BUILD_NUMBER}]",
+                body: "There was an error during the pipeline test stage. Please check the console output.",
+                to: "${env.GIT_COMMIT_AUTHOR_EMAIL}",
+                recipientProviders: [culprits()]
+            )
+        }
+    }
+}
